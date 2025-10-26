@@ -14,7 +14,8 @@ const loginUserJWT = async (req, res) => {
                 salt: usersTable.salt,
                 password: usersTable.password,
                 name: usersTable.name,
-                email: usersTable.email
+                email: usersTable.email,
+                role: usersTable.role
             })
             .from(usersTable)
             .where(eq(usersTable.email, email));
@@ -34,6 +35,7 @@ const loginUserJWT = async (req, res) => {
         const payload = {
             userId: user.id,
             email: user.email,
+            role: user.role
         };
 
         console.log(payload);

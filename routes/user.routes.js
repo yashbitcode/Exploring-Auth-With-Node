@@ -5,14 +5,12 @@ const { eq } = require("drizzle-orm");
 const { loginUserJWT } = require("../controllers/userJWTBased.controller");
 const { usersTable } = require("../db/schema");
 const { randomBytes, createHmac } = require("node:crypto");
+const { ensureAuth } = require("../middlewares/JWTBasedAuth.middleware");
 const router = express.Router();
 
-router.get("/user", (req, res) => {
+router.get("/user", ensureAuth, (req, res) => {
     try {
-        const user = req.user;
-        if(!user) throw Error("User not logged in");
-
-        res.json(user);
+        res.json(req.user);
     } catch (error) {
         res.status(400).json({
             error: error.message,
@@ -20,19 +18,15 @@ router.get("/user", (req, res) => {
     }
 });
 
-router.patch("/user", async (req, res) => {
+router.patch("/user", ensureAuth, async (req, res) => {
     try {
         const user = req.user;
-        if(!user) throw Error("User not logged in");
-
         const { name } = req.body;
         const v = await db.update(usersTable).set({
             name
         }).where(eq(usersTable.id, user.userId)).returning({
             name: usersTable.name
         });
-
-        console.log(v);
 
         res.json({
             sucess: true,
@@ -47,7 +41,7 @@ router.patch("/user", async (req, res) => {
 
 router.post("/signup", async (req, res) => {
     try {
-        const { name, email, password } = req.body || {};
+        const { name, email, password, role } = req.body || {};
 
         const [user] = await db
             .select()
@@ -66,6 +60,7 @@ router.post("/signup", async (req, res) => {
                 email,
                 password: hash,
                 salt,
+                role: ["user", "admin"].includes(role) ? role : "user"
             })
             .returning({
                 id: usersTable.id,
@@ -83,6 +78,7 @@ router.post("/signup", async (req, res) => {
         });
     }
 });
+
 
 // session based approach
 // router.post("/login", loginUser);

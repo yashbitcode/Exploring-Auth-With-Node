@@ -1,10 +1,49 @@
-const { randomBytes, createHmac } = require("node:crypto");
 const express = require("express");
+const { loginUser } = require("../controllers/userSessionBased.controller");
 const db = require("../db/index");
-const { usersTable } = require("../db/schema");
 const { eq } = require("drizzle-orm");
-
+const { loginUserJWT } = require("../controllers/userJWTBased.controller");
+const { usersTable } = require("../db/schema");
+const { randomBytes, createHmac } = require("node:crypto");
 const router = express.Router();
+
+router.get("/user", (req, res) => {
+    try {
+        const user = req.user;
+        if(!user) throw Error("User not logged in");
+
+        res.json(user);
+    } catch (error) {
+        res.status(400).json({
+            error: error.message,
+        });
+    }
+});
+
+router.patch("/user", async (req, res) => {
+    try {
+        const user = req.user;
+        if(!user) throw Error("User not logged in");
+
+        const { name } = req.body;
+        const v = await db.update(usersTable).set({
+            name
+        }).where(eq(usersTable.id, user.userId)).returning({
+            name: usersTable.name
+        });
+
+        console.log(v);
+
+        res.json({
+            sucess: true,
+            message: "Update successful!"
+        });
+    } catch (error) {
+        res.status(400).json({
+            error: error.message,
+        });
+    }
+});
 
 router.post("/signup", async (req, res) => {
     try {
@@ -15,16 +54,12 @@ router.post("/signup", async (req, res) => {
             .from(usersTable)
             .where(eq(usersTable.email, email));
 
-        console.log(user);
-
         if (user) throw Error("Email exists already");
 
         const salt = randomBytes(1208).toString("hex");
         const hash = createHmac("sha256", salt).update(password).digest("hex");
 
-        console.log(hash);
-
-        const userId = await db
+        const [userData] = await db
             .insert(usersTable)
             .values({
                 name,
@@ -39,7 +74,7 @@ router.post("/signup", async (req, res) => {
         res.status(201).json({
             sucess: true,
             data: {
-                userId,
+                id: userData.id,
             },
         });
     } catch (error) {
@@ -49,38 +84,10 @@ router.post("/signup", async (req, res) => {
     }
 });
 
-router.post("/login", async (req, res) => {
-    try {
-        const { email, password } = req.body || {};
+// session based approach
+// router.post("/login", loginUser);
 
-        const [user] = await db
-            .select({
-                salt: usersTable.salt,
-                password: usersTable.password,
-            })
-            .from(usersTable)
-            .where(eq(usersTable.email, email));
-
-        console.log(user);
-
-        if (!user) throw Error("Invalid creds.");
-
-        const salt = user.salt;
-        const actualPassword = user.password;
-        const hash = createHmac("sha256", salt).update(password).digest("hex");
-
-        if (hash === actualPassword)
-            return res.json({
-                sucess: true,
-                message: "User logged in",
-            });
-
-        throw Error("Invalid creds.");
-    } catch (error) {
-        res.status(400).json({
-            error: error.message,
-        });
-    }
-});
+// JWT token based approach
+router.post("/login", loginUserJWT);
 
 module.exports = router;

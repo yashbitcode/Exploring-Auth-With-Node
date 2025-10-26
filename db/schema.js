@@ -8,6 +8,12 @@ const usersTable = pgTable("users", {
     salt: text().notNull(),
 });
 
+const usersSession = pgTable("usersSession", {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid().notNull().references(() => usersTable.id)
+});
+
 module.exports = {
-    usersTable
+    usersTable,
+    usersSession
 };
